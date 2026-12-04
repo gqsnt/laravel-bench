@@ -112,11 +112,13 @@ pg_stat_statements.track = all
 CONF
 fi
 
-taskset -c 2-9 "$PG_BIN/pg_ctl" -D "$BENCH_PGDATA" -l "$BENCH_PGDATA/server.log" -w start
+taskset -c 2-9 "$PG_BIN/pg_ctl" -D "$BENCH_PGDATA" -l "$BENCH_PGDATA/server.log" \
+  -o "-c max_wal_size=4GB -c checkpoint_completion_target=0.9" -w start
 psql -X -v ON_ERROR_STOP=1 -d postgres <<'SQL'
 SELECT 'CREATE DATABASE bench' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'bench') \gexec
 SQL
 db/init_db.sh
+psql -X -v ON_ERROR_STOP=1 -c 'SHOW max_wal_size; SHOW checkpoint_completion_target;'
 
 scripts/build_all.sh
 BENCH_PROFILE=local RUN_ID=local-13600k-soak scripts/verify.sh
@@ -129,7 +131,15 @@ BENCH_PROFILE=local BENCH_MODE=soak RUN_ID=local-13600k-soak scripts/run_all.sh
 cat results/local-13600k-soak/REPORT.md
 ```
 
-The local profile uses CPUs 0 (app), 2–9 (DB), 10–17 (load), and 18–19 (telemetry). A successful perf probe enables a separate 30-second capture at 90% of the ceiling. Each stack’s directory contains its flamegraph SVG and top-ten symbol list. If the Ubuntu kernel denies the probe, review `kernel.perf_event_paranoid` and your host’s policy before changing it.
+The local profile uses CPUs 0 (app), 2–9 (DB), 10–17 (load), and 18–19 (telemetry). A successful perf probe enables a separate 30-second capture at 90% of the plateau reference. Each stack’s directory contains its flamegraph SVG and top-ten symbol list. If the Ubuntu kernel denies the probe, review `kernel.perf_event_paranoid` and your host’s policy before changing it.
+
+The local startup command applies the WAL settings to both new and existing clusters. If your benchmark cluster is already running, restart it with those options. The local runner verifies the effective settings and includes them in the report.
+
+## Reading the ceilings
+
+The SLO search requires read p99 ≤10 ms, write p99 ≤25 ms, zero HTTP errors and dropped iterations, and at least 100 requests in each class. Each failed rate gets a second attempt before it can lower the bracket. At the 90/10 mix, a 30-second soak probe starts at a minimum eligible rate of 34 RPS. A rate below that floor needs a longer `PROBE_SECS` to qualify.
+
+The separate throughput search ramps until mean app CPU reaches 90% of one core on a clean probe, or it brackets a confirmed failure. A clean probe delivers the scheduled work with no dropped iterations, at most 0.1% HTTP errors, and combined p99 ≤50 ms. The report records both achieved RPS and the search stop reason. The historical Cloud Fast results use the original combined-p99 SLO.
 
 ## Other modes
 
@@ -144,5 +154,5 @@ The local profile uses CPUs 0 (app), 2–9 (DB), 10–17 (load), and 18–19 (te
 Duration variables override defaults. `DATABASE_URL` accepts a PostgreSQL URI and takes precedence over `PG*` connection settings. If the database role cannot read the postmaster PID file through PostgreSQL, export `PG_POSTMASTER_PID` from the cluster’s local `postmaster.pid`.
 
 ```bash
-BENCH_MODE=fast RUN_ID=cloud-fast scripts/run_all.sh
+BENCH_MODE=fast RUN_ID=cloud-fast-rerun scripts/run_all.sh
 ```

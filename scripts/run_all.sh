@@ -8,6 +8,13 @@ if [[ $BENCH_PROFILE == local ]]; then
     read -r load _ < /proc/loadavg
     awk -v load="$load" 'BEGIN {exit !(load <= 1.0)}' ||
         { printf 'Idle-host guard: 1-minute load average is %s (> 1.0)\n' "$load" >&2; exit 1; }
+    wal_settings=$(bench_psql -Atqc "SELECT current_setting('max_wal_size'), current_setting('checkpoint_completion_target'),
+        pg_size_bytes(current_setting('max_wal_size')) >= pg_size_bytes('4GB')
+        AND current_setting('checkpoint_completion_target')::numeric = 0.9")
+    IFS='|' read -r max_wal_size checkpoint_target checkpoint_ready <<< "$wal_settings"
+    printf 'PostgreSQL max_wal_size=%s checkpoint_completion_target=%s\n' "$max_wal_size" "$checkpoint_target"
+    [[ $checkpoint_ready == t ]] ||
+        { printf 'Apply the local PostgreSQL WAL and checkpoint settings in README.md before the benchmark\n' >&2; exit 1; }
 fi
 
 export BENCH_DB_PID=${PG_POSTMASTER_PID:-$(bench_psql -Atqc "SELECT split_part(pg_read_file('postmaster.pid'), E'\n', 1)")}

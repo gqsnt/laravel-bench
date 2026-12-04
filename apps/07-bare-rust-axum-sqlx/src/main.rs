@@ -8,8 +8,8 @@ use axum::{Json, Router, routing::get};
 use chrono::{DateTime, SecondsFormat, Utc};
 use serde::Deserialize;
 use serde_json::json;
-use sqlx::postgres::{PgPoolOptions, PgRow};
-use sqlx::{PgPool, Row};
+use sqlx::postgres::{PgConnectOptions, PgPoolOptions, PgRow};
+use sqlx::{ConnectOptions, PgPool, Row};
 use tokio::signal::unix::{SignalKind, signal};
 
 use contract::{Author, Item};
@@ -21,9 +21,15 @@ const CREATE: &str = include_str!("../../../db/sql/create.sql");
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let options = std::env::var("DATABASE_URL")?
+        .parse::<PgConnectOptions>()?
+        .disable_statement_logging();
     let pool = PgPoolOptions::new()
         .max_connections(20)
-        .connect(&std::env::var("DATABASE_URL")?)
+        .test_before_acquire(false)
+        .idle_timeout(None)
+        .max_lifetime(None)
+        .connect_with(options)
         .await?;
     let listener = tokio::net::TcpListener::bind("127.0.0.1:8080").await?;
     let api = Router::new()

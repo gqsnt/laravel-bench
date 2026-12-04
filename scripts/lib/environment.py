@@ -9,6 +9,9 @@ import subprocess
 import tomllib
 from pathlib import Path
 
+from search import (
+    APP_CPU_TARGET_PCT, CLEAN_ERROR_RATE, CLEAN_P99_MS, MIN_REQUESTS_PER_KIND, READ_P99_MS, WRITE_P99_MS,
+)
 from telemetry import descendants, process_snapshot
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -77,7 +80,9 @@ def db_settings():
         'effective_cache_size', current_setting('effective_cache_size'),
         'work_mem', current_setting('work_mem'), 'synchronous_commit', current_setting('synchronous_commit'),
         'track', current_setting('pg_stat_statements.track'), 'max_connections', current_setting('max_connections'),
-        'fsync', current_setting('fsync'), 'timezone', current_setting('TimeZone'));"""
+        'fsync', current_setting('fsync'), 'timezone', current_setting('TimeZone'),
+        'max_wal_size', current_setting('max_wal_size'),
+        'checkpoint_completion_target', current_setting('checkpoint_completion_target'));"""
     return json.loads(output("psql", "-X", "-w", "-qAt", "-v", "ON_ERROR_STOP=1", "-c", sql))
 
 
@@ -96,6 +101,16 @@ def main():
         "mode": os.environ["BENCH_MODE"],
         "durations": {name: int(os.environ[name]) for name in
                       ("WARMUP_SECS", "HEALTH_SECS", "PROBE_SECS", "PLATEAU_SECS")},
+        "slo": {
+            "read_p99_ms": READ_P99_MS,
+            "write_p99_ms": WRITE_P99_MS,
+            "min_requests_per_kind": MIN_REQUESTS_PER_KIND,
+        },
+        "throughput_policy": {
+            "app_cpu_target_pct": APP_CPU_TARGET_PCT,
+            "p99_ms": CLEAN_P99_MS,
+            "max_error_rate": CLEAN_ERROR_RATE,
+        },
         "cpu_model": next(line.split(":", 1)[1].strip() for line in Path("/proc/cpuinfo").read_text().splitlines()
                           if line.startswith("model name")),
         "available_cpus": int(os.environ["BENCH_AVAILABLE_CPUS"]),

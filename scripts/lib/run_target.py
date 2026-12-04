@@ -9,6 +9,10 @@ import sys
 import time
 from pathlib import Path
 
+from search import (
+    MIN_REQUESTS_PER_KIND, READ_P99_MS, WRITE_P99_MS,
+    clean_passed, cpu_saturated, sample_sufficient, search_ceiling, slo_passed,
+)
 from telemetry import Sampler, descendants, process_snapshot
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -17,23 +21,12 @@ LOAD_CPUS = os.environ["LOAD_CPUS"]
 TELEMETRY_CPUS = os.environ["TELEMETRY_CPUS"]
 PERF_STATE = os.environ["BENCH_PERF"]
 DEFAULT_SEED = 20260101
-SLO_MS = 10.0
 
 
 def save(path, data):
     temporary = path.with_suffix(".tmp")
     temporary.write_text(json.dumps(data, indent=2, allow_nan=False) + "\n")
     temporary.replace(path)
-
-
-def passed(measurement):
-    return (
-        measurement["requests"] > 0 and measurement["error_rate"] == 0
-        and measurement["dropped_iterations"] == 0
-        and measurement["p99_ms"] is not None and measurement["p99_ms"] <= SLO_MS
-        and measurement["iterations"] >= measurement["offered_rps"] * measurement["duration_seconds"] - 1
-        and measurement["requests"] == measurement["iterations"]
-    )
 
 
 class Benchmark:
@@ -45,7 +38,14 @@ class Benchmark:
         self.output.mkdir(parents=True, exist_ok=True)
         self.warm_rate = 100 if target.startswith("01-") else 500
         self.vus_threads = str(len(os.sched_getaffinity(0) if LOAD_CPUS == TELEMETRY_CPUS else cpu_set(LOAD_CPUS)))
+        self.probe_seconds = int(os.environ["PROBE_SECS"])
+        # One write is scheduled in each block of ten requests.
+        self.min_probe_rate = math.ceil(10 * MIN_REQUESTS_PER_KIND / self.probe_seconds)
+        self.max_probe_rate = int(os.environ.get("SLO_MAX_RPS", "32000"))
+        if self.max_probe_rate < 1:
+            raise ValueError("SLO_MAX_RPS must be positive")
         self.probes = []
+        self.throughput_probes = []
 
     def workload(self, label, rate, duration, telemetry=False):
         result = self.output / f"{label}.json"
@@ -62,6 +62,8 @@ class Benchmark:
             "no_proxy": "127.0.0.1,localhost",
             "BENCH_RATE": str(rate),
             "BENCH_DURATION": str(duration),
+            "BENCH_READ_P99_MS": str(READ_P99_MS),
+            "BENCH_WRITE_P99_MS": str(WRITE_P99_MS),
             "BENCH_SEED": str(DEFAULT_SEED),
             "BENCH_SUMMARY": str(result),
         }
@@ -82,10 +84,12 @@ class Benchmark:
         finally:
             if sampler:
                 sampler.close()
-        if code != 0 or not result.is_file():
+        # k6 writes its summary when a latency threshold fails (exit 99).
+        if code not in (0, 99) or not result.is_file():
             raise RuntimeError(f"k6 failed for {self.target}/{label}; inspect {label}.log")
         stats = json.loads(result.read_text())
-        stats["slo_pass"] = passed(stats)
+        stats["sample_sufficient"] = sample_sufficient(stats)
+        stats["slo_pass"] = slo_passed(stats)
         if sampler:
             stats["telemetry"] = sampler.summary()
             if stats["telemetry"]["db_peak_connections"] > 20:
@@ -93,7 +97,8 @@ class Benchmark:
         save(result, stats)
         print(
             f"{self.target} {label}: {rate} offered, {stats['achieved_rps']:.1f} achieved, "
-            f"p99 {stats['p99_ms']} ms, {stats['error_rate']:.3%} errors, "
+            f"read/write p99 {stats['read_p99_ms']}/{stats['write_p99_ms']} ms, "
+            f"{stats['error_rate']:.3%} errors, "
             f"{stats['dropped_iterations']} dropped ({'PASS' if stats['slo_pass'] else 'FAIL'})",
             flush=True,
         )
@@ -117,63 +122,22 @@ class Benchmark:
             print(f"{self.target} health errors: {status_counts}, {errors}", flush=True)
         return status_counts["200"] / data["summary"]["total"], errors
 
-    def probe(self, rate):
-        measurement = self.workload(f"probe-{len(self.probes) + 1:02d}-{rate}", rate, int(os.environ["PROBE_SECS"]))
-        self.probes.append(measurement)
-        save(self.output / "probes.json", self.probes)
-        return measurement["slo_pass"]
-
-    def ceiling(self):
-        rate = self.warm_rate
-        lower = 0
-        upper = None
-        max_rate = int(os.environ.get("SLO_MAX_RPS", "32000"))
-        if max_rate < rate:
-            rate = max_rate
-        if rate < 1:
-            raise RuntimeError("SLO_MAX_RPS must be positive")
-
-        while True:
-            if self.probe(rate):
-                lower = rate
-                if rate == max_rate:
-                    return lower, None
-                if upper is None:
-                    rate = min(rate * 2, max_rate)
-                    continue
-                break
-            upper = rate
-            if lower > 0:
-                break
-            if rate == 1:
-                clean = [probe for probe in self.probes if probe["p99_ms"] is not None
-                         and probe["error_rate"] == 0 and probe["dropped_iterations"] == 0]
-                candidates = sorted(clean, key=lambda probe: probe["p99_ms"])[:2]
-                for candidate in candidates:
-                    retry = candidate["offered_rps"]
-                    if self.probe(retry):
-                        lower = retry
-                        upper = min((probe["offered_rps"] for probe in self.probes
-                                     if probe["offered_rps"] > lower and not probe["slo_pass"]), default=None)
-                        break
-                if lower == 0:
-                    return None, None
-                if upper is None:
-                    if lower == max_rate:
-                        return lower, None
-                    rate = min(lower * 2, max_rate)
-                    continue
-                break
-            rate = max(1, rate // 2)
-
-        # Report both bounds. Wider brackets reflect the uncertainty of short probes.
-        while upper - lower > max(10, math.ceil(lower * 0.05)):
-            mid = (lower + upper) // 2
-            if self.probe(mid):
-                lower = mid
-            else:
-                upper = mid
-        return lower, upper
+    def probe(self, rate, throughput=False):
+        records = self.throughput_probes if throughput else self.probes
+        prefix = "throughput-probe" if throughput else "probe"
+        for attempt in (1, 2):
+            measurement = self.workload(
+                f"{prefix}-{len(records) + 1:02d}-{rate}", rate, self.probe_seconds, telemetry=throughput,
+            )
+            accepted = clean_passed(measurement) if throughput else measurement["slo_pass"]
+            measurement.update(attempt=attempt, probe_pass=accepted)
+            records.append(measurement)
+            save(self.output / f"{prefix}s.json", records)
+            print(f"{self.target} {prefix} {rate} attempt {attempt}: {'accepted' if accepted else 'failed'}",
+                  flush=True)
+            if accepted:
+                return measurement
+        return None
 
     def profile(self, rate):
         if PERF_STATE != "enabled":
@@ -215,7 +179,10 @@ class Benchmark:
     def run(self):
         warmup = self.workload("warmup", self.warm_rate, int(os.environ["WARMUP_SECS"]))
         floor, health_errors = self.health()
-        ceiling, first_failure = self.ceiling()
+        ceiling_probe, first_failure, ceiling_status = search_ceiling(
+            self.probe, self.warm_rate, self.min_probe_rate, self.max_probe_rate,
+        )
+        ceiling = ceiling_probe["offered_rps"] if ceiling_probe else None
         reference = ceiling
         if reference is None:
             clean = [probe for probe in self.probes if probe["p99_ms"] is not None
@@ -229,14 +196,30 @@ class Benchmark:
                 f"plateau-{percent}", rate, int(os.environ["PLATEAU_SECS"]), telemetry=True,
             )
         perf = self.profile(plateaus["90"]["offered_rps"])
+        throughput_probe, throughput_failure, throughput_status = search_ceiling(
+            lambda rate: self.probe(rate, throughput=True),
+            max(ceiling or 0, self.warm_rate), self.min_probe_rate, self.max_probe_rate, stop=cpu_saturated,
+        )
+        save(self.output / "probes.json", self.probes)
+        save(self.output / "throughput-probes.json", self.throughput_probes)
         result = {
             "target": self.target,
             "health_rps": floor,
             "health_errors": health_errors,
             "ceiling_rps": ceiling,
-            "ceiling_probe": next((probe for probe in self.probes if probe["offered_rps"] == ceiling
-                                   and probe["slo_pass"]), None),
+            "ceiling_probe": ceiling_probe,
             "ceiling_fail_rps": first_failure,
+            "ceiling_status": ceiling_status,
+            "min_probe_rate": self.min_probe_rate,
+            "throughput_ceiling": {
+                "max_clean_rps": throughput_probe["achieved_rps"] if throughput_probe else None,
+                "offered_rps": throughput_probe["offered_rps"] if throughput_probe else None,
+                "app_cpu_pct": throughput_probe["telemetry"]["app_cpu_pct"] if throughput_probe else None,
+                "p99_ms": throughput_probe["p99_ms"] if throughput_probe else None,
+                "error_rate": throughput_probe["error_rate"] if throughput_probe else None,
+                "first_failed_rps": throughput_failure,
+                "status": throughput_status,
+            },
             "plateau_reference_rps": reference,
             "plateau_reference": "slo_ceiling" if ceiling is not None else "diagnostic",
             "warmup": warmup,

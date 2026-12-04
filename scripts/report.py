@@ -59,6 +59,38 @@ def track_comparison(title, results):
     return f"- **{title}** — {', '.join(figures)}."
 
 
+
+def throughput_table(results, policy):
+    reasons = {
+        "app_cpu_target": "App CPU target reached",
+        "quality_limit": "Latency, errors, or load delivery limited the search",
+        "rate_cap": "Configured rate cap reached",
+        "no_passing_probe": "No clean probe",
+        "sample_floor": "Rate cap below sample floor",
+    }
+    rows = [
+        "",
+        "## Max clean throughput",
+        "",
+        f"The separate search stops at mean app CPU ≥{policy['app_cpu_target_pct']}% on a clean probe "
+        "or when a failed rate has been confirmed and bracketed. Clean probes require the sample minimum, "
+        f"combined p99 ≤{policy['p99_ms']} ms, errors ≤{policy['max_error_rate']:.1%}, and zero dropped iterations.",
+        "",
+        "| # | Max clean achieved RPS | Offered RPS | App CPU | Combined p99 ms | HTTP errors | Next failed RPS | Search stop |",
+        "|---:|---:|---:|---:|---:|---:|---:|---|",
+    ]
+    for result in results:
+        bench = result["throughput_ceiling"]
+        failed = f"{bench['first_failed_rps']:,}" if bench["first_failed_rps"] else "—"
+        cells = (
+            f"{bench['max_clean_rps']:,.1f} | {bench['offered_rps']:,} | {bench['app_cpu_pct']:.1f}% | "
+            f"{bench['p99_ms']:.2f} | {bench['error_rate']:.3%}"
+            if bench["max_clean_rps"] is not None else "— | — | — | — | —"
+        )
+        rows.append(f"| {int(result['target'][:2])} | {cells} | {failed} | {reasons[bench['status']]} |")
+    return rows
+
+
 def render(directory):
     env = read(directory / "environment.json")
     audit = {entry["target"]: entry for entry in read(directory / "query_audit.json")["stacks"]}
@@ -72,6 +104,7 @@ def render(directory):
         "",
     ]
     durations = env["durations"]
+    slo = env.get("slo")
     quota = env["cpu_quota"]
     if quota and quota.split()[0].isdigit():
         budget, period = map(int, quota.split())
@@ -97,6 +130,11 @@ def render(directory):
         f"synchronous_commit={env['postgres']['synchronous_commit']}, "
         f"pg_stat_statements.track={env['postgres']['track']}.",
     ])
+    if "max_wal_size" in env["postgres"]:
+        main[-1] += (
+            f" max_wal_size={env['postgres']['max_wal_size']}, "
+            f"checkpoint_completion_target={env['postgres']['checkpoint_completion_target']}."
+        )
     versions = env["versions"]
     main.extend([
         f"- **App toolchain** — {versions['php']}, {versions['go']}, {versions['rustc']}, "
@@ -140,9 +178,20 @@ def render(directory):
             "Their four diagnostic plateaus use the clean probe rate with the lowest observed p99 "
             "as the reference, or the warmup rate if every probe recorded errors or drops."
         )
+    if slo:
+        main.append(
+            f"- SLO probes require read p99 ≤{slo['read_p99_ms']} ms and write p99 ≤{slo['write_p99_ms']} ms, "
+            f"with at least {slo['min_requests_per_kind']} samples of each kind, zero errors and zero drops. "
+            f"The minimum eligible probe rate was {results[0]['min_probe_rate']} RPS. "
+            "A rate must fail twice to lower the search bracket. "
+            "The bracket resolves within 5% or 10 RPS, whichever is larger."
+        )
+    else:
+        main.append(
+            "- Reported ceilings are the highest passing probes. The next failing rates bound the estimate. "
+            "The search stops within 5% or 10 RPS, whichever is larger. Each passing probe had zero errors, zero drops, and p99 ≤10 ms."
+        )
     main.extend([
-        "- Reported ceilings are the highest passing probes. The next failing rates bound the estimate. "
-        "The search stops within 5% or 10 RPS, whichever is larger. Each passing probe had zero errors, zero drops, and p99 ≤10 ms.",
         "",
         "## Seven-stack results",
         "",
@@ -171,7 +220,8 @@ def render(directory):
         "",
         "### Plateau and database audit",
         "",
-        "| # | Passing probe p99 ms / requests | Next failing probe RPS | Plateau reference RPS | Plateau RPS 25/50/75/90% | SLO plateaus passed | Plateau drops | Worst plateau errors | DB allocation at 90% avg/peak | Max DB allocation across plateaus | 90% app SQL QPS | Max app connections | DB validity |",
+        "| # | " + ("Passing probe read/write p99 ms (read/write samples)" if slo else "Passing probe p99 ms / requests")
+        + " | Next failing probe RPS | Plateau reference RPS | Plateau RPS 25/50/75/90% | SLO plateaus passed | Plateau drops | Worst plateau errors | DB allocation at 90% avg/peak | Max DB allocation across plateaus | 90% app SQL QPS | Max app connections | DB validity |",
         "|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|",
     ])
     for result in results:
@@ -185,12 +235,16 @@ def render(directory):
         drops = "/".join(f"{p['dropped_iterations']:,}" for p in plateaus)
         errors = max(p["error_rate"] for p in plateaus)
         failed = result["ceiling_fail_rps"]
-        failure_cell = f"{failed:,}" if failed else ("cap reached" if result["ceiling_rps"] else "—")
+        failure_cell = f"{failed:,}" if failed is not None else ("cap reached" if result["ceiling_rps"] else "—")
         reference_cell = f"{result['plateau_reference_rps']:,}"
         if result["plateau_reference"] == "diagnostic":
             reference_cell += " diagnostic"
         passing = result["ceiling_probe"]
-        probe_cell = f"{passing['p99_ms']:.2f} / {passing['requests']:,}" if passing else "—"
+        if passing and slo:
+            probe_cell = (f"{passing['read_p99_ms']:.2f}/{passing['write_p99_ms']:.2f} "
+                          f"({passing['read_requests']:,}/{passing['write_requests']:,})")
+        else:
+            probe_cell = f"{passing['p99_ms']:.2f} / {passing['requests']:,}" if passing else "—"
         main.append(
             f"| {int(result['target'][:2])} | {probe_cell} | {failure_cell} | {reference_cell} | "
             f"{rates} | {passes}/4 | {drops} | {errors:.3%} | {high['db_pct_allocated']:.1f}%/{high['db_peak_pct_allocated']:.1f}% | "
@@ -202,9 +256,11 @@ def render(directory):
         if not probe["slo_pass"]
     )
     warmup_drops = sum(result["warmup"]["dropped_iterations"] for result in results)
-    bare_rust_probe = next((p for p in read(directory / by_id["07"]["target"] / "probes.json")
-                            if p["offered_rps"] == 500 and not p["slo_pass"]), None)
-    if env["profile"] == "cloud" and bare_rust_probe and bare_rust_probe["p99_ms"] is not None:
+    bare_rust_probe = None
+    if not slo and env["profile"] == "cloud":
+        bare_rust_probe = next((p for p in read(directory / by_id["07"]["target"] / "probes.json")
+                                if p["offered_rps"] == 500 and not p["slo_pass"]), None)
+    if bare_rust_probe and bare_rust_probe["p99_ms"] is not None:
         main.extend([
             "",
             f"Bare Rust achieved {bare_rust_probe['achieved_rps']:.1f} RPS at the 500 RPS probe "
@@ -214,13 +270,19 @@ def render(directory):
     main.extend([
         "",
         "Plateau rates round down to whole RPS with a minimum of 1 RPS. "
-        "A passing 15-second probe can be followed by a plateau with p99 above 10 ms.",
+        + ("Each plateau summary includes read and write counts and p99. "
+           "A plateau with too few samples does not qualify as an SLO pass."
+           if slo else "A passing 15-second probe can be followed by a plateau with p99 above 10 ms."),
         "",
         f"Warmups recorded {warmup_drops:,} dropped iterations and failing search probes recorded "
         f"{total_failed_probe_drops:,}. "
         "Per-probe and plateau JSON includes achieved RPS, p99.9, errors, and drops. "
         "One-second plateau samples include process-tree CPU and RSS, SQL calls, and database transactions. "
         "Summed RSS counts shared pages for each process that maps them.",
+    ])
+    if slo:
+        main.extend(throughput_table(results, env["throughput_policy"]))
+    main.extend([
         "",
         "## Ablation deltas",
         "",
