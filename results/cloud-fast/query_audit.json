@@ -1,0 +1,735 @@
+{
+  "source_sha256": "828afb56fc771961a750c960a3c44bce093c5e5a37367027a5a10377aff02fcf",
+  "stacks": [
+    {
+      "target": "01-laravel-php-eloquent",
+      "track": "B",
+      "http_contract": "PASS",
+      "sql_audit": "PASS",
+      "queries_per_request": 2.0,
+      "batches": [
+        {
+          "operation": "health",
+          "requests": 20,
+          "application_calls": 0,
+          "queries_per_request": 0.0,
+          "application_statements": [],
+          "transaction_control_statements": [],
+          "session_control_statements": [],
+          "nested_server_statements": []
+        },
+        {
+          "operation": "feed",
+          "requests": 50,
+          "application_calls": 100,
+          "queries_per_request": 2.0,
+          "application_statements": [
+            {
+              "query": "select * from \"authors\" where \"authors\".\"id\" in ($1 /*, ... */)",
+              "calls": 50,
+              "rows": 1050,
+              "toplevel": true
+            },
+            {
+              "query": "select * from \"chirps\" order by \"id\" desc limit $1",
+              "calls": 50,
+              "rows": 1050,
+              "toplevel": true
+            }
+          ],
+          "transaction_control_statements": [],
+          "session_control_statements": [],
+          "nested_server_statements": []
+        },
+        {
+          "operation": "feed_cursor",
+          "requests": 50,
+          "application_calls": 100,
+          "queries_per_request": 2.0,
+          "application_statements": [
+            {
+              "query": "select * from \"authors\" where \"authors\".\"id\" in ($1 /*, ... */)",
+              "calls": 50,
+              "rows": 1050,
+              "toplevel": true
+            },
+            {
+              "query": "select * from \"chirps\" where \"id\" < $1 order by \"id\" desc limit $2",
+              "calls": 50,
+              "rows": 1050,
+              "toplevel": true
+            }
+          ],
+          "transaction_control_statements": [],
+          "session_control_statements": [],
+          "nested_server_statements": []
+        },
+        {
+          "operation": "detail",
+          "requests": 100,
+          "application_calls": 200,
+          "queries_per_request": 2.0,
+          "application_statements": [
+            {
+              "query": "select * from \"authors\" where \"authors\".\"id\" in ($1)",
+              "calls": 100,
+              "rows": 100,
+              "toplevel": true
+            },
+            {
+              "query": "select * from \"chirps\" where \"chirps\".\"id\" = $1 limit $2",
+              "calls": 100,
+              "rows": 100,
+              "toplevel": true
+            }
+          ],
+          "transaction_control_statements": [],
+          "session_control_statements": [],
+          "nested_server_statements": []
+        },
+        {
+          "operation": "create",
+          "requests": 20,
+          "application_calls": 40,
+          "queries_per_request": 2.0,
+          "application_statements": [
+            {
+              "query": "insert into \"chirps\" (\"author_id\", \"body\", \"created_at\") values ($1, $2, $3) returning \"id\"",
+              "calls": 20,
+              "rows": 20,
+              "toplevel": true
+            },
+            {
+              "query": "select * from \"authors\" where \"authors\".\"id\" in ($1)",
+              "calls": 20,
+              "rows": 20,
+              "toplevel": true
+            }
+          ],
+          "transaction_control_statements": [],
+          "session_control_statements": [],
+          "nested_server_statements": [
+            {
+              "query": "SELECT 1 FROM ONLY \"public\".\"authors\" x WHERE \"id\" OPERATOR(pg_catalog.=) $1 FOR KEY SHARE OF x",
+              "calls": 20,
+              "rows": 20,
+              "toplevel": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "target": "02-laravel-php-rawsql",
+      "track": "A",
+      "http_contract": "PASS",
+      "sql_audit": "PASS",
+      "queries_per_request": 1.0,
+      "batches": [
+        {
+          "operation": "health",
+          "requests": 20,
+          "application_calls": 0,
+          "queries_per_request": 0.0,
+          "application_statements": [],
+          "transaction_control_statements": [],
+          "session_control_statements": [],
+          "nested_server_statements": []
+        },
+        {
+          "operation": "feed",
+          "requests": 50,
+          "application_calls": 50,
+          "queries_per_request": 1.0,
+          "application_statements": [
+            {
+              "query": "SELECT c.id, c.body, c.created_at, a.id AS author_id, a.name AS author_name, a.handle AS author_handle\nFROM chirps c\nJOIN authors a ON a.id = c.author_id\nORDER BY c.id DESC\nLIMIT $1",
+              "calls": 50,
+              "rows": 1050,
+              "toplevel": true
+            }
+          ],
+          "transaction_control_statements": [],
+          "session_control_statements": [],
+          "nested_server_statements": []
+        },
+        {
+          "operation": "feed_cursor",
+          "requests": 50,
+          "application_calls": 50,
+          "queries_per_request": 1.0,
+          "application_statements": [
+            {
+              "query": "SELECT c.id, c.body, c.created_at, a.id AS author_id, a.name AS author_name, a.handle AS author_handle\nFROM chirps c\nJOIN authors a ON a.id = c.author_id\nWHERE c.id < $1\nORDER BY c.id DESC\nLIMIT $2",
+              "calls": 50,
+              "rows": 1050,
+              "toplevel": true
+            }
+          ],
+          "transaction_control_statements": [],
+          "session_control_statements": [],
+          "nested_server_statements": []
+        },
+        {
+          "operation": "detail",
+          "requests": 100,
+          "application_calls": 100,
+          "queries_per_request": 1.0,
+          "application_statements": [
+            {
+              "query": "SELECT c.id, c.body, c.created_at, a.id AS author_id, a.name AS author_name, a.handle AS author_handle\nFROM chirps c\nJOIN authors a ON a.id = c.author_id\nWHERE c.id = $1",
+              "calls": 100,
+              "rows": 100,
+              "toplevel": true
+            }
+          ],
+          "transaction_control_statements": [],
+          "session_control_statements": [],
+          "nested_server_statements": []
+        },
+        {
+          "operation": "create",
+          "requests": 20,
+          "application_calls": 20,
+          "queries_per_request": 1.0,
+          "application_statements": [
+            {
+              "query": "WITH ins AS (\n    INSERT INTO chirps (author_id, body)\n    VALUES ($1, $2)\n    RETURNING id, author_id, body, created_at\n)\nSELECT ins.id, ins.body, ins.created_at, a.id AS author_id, a.name AS author_name, a.handle AS author_handle\nFROM ins\nJOIN authors a ON a.id = ins.author_id",
+              "calls": 20,
+              "rows": 20,
+              "toplevel": true
+            }
+          ],
+          "transaction_control_statements": [],
+          "session_control_statements": [],
+          "nested_server_statements": [
+            {
+              "query": "SELECT 1 FROM ONLY \"public\".\"authors\" x WHERE \"id\" OPERATOR(pg_catalog.=) $1 FOR KEY SHARE OF x",
+              "calls": 20,
+              "rows": 20,
+              "toplevel": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "target": "03-bare-swoole-pdo",
+      "track": "A",
+      "http_contract": "PASS",
+      "sql_audit": "PASS",
+      "queries_per_request": 1.0,
+      "batches": [
+        {
+          "operation": "health",
+          "requests": 20,
+          "application_calls": 0,
+          "queries_per_request": 0.0,
+          "application_statements": [],
+          "transaction_control_statements": [],
+          "session_control_statements": [],
+          "nested_server_statements": []
+        },
+        {
+          "operation": "feed",
+          "requests": 50,
+          "application_calls": 50,
+          "queries_per_request": 1.0,
+          "application_statements": [
+            {
+              "query": "SELECT c.id, c.body, c.created_at, a.id AS author_id, a.name AS author_name, a.handle AS author_handle\nFROM chirps c\nJOIN authors a ON a.id = c.author_id\nORDER BY c.id DESC\nLIMIT $1",
+              "calls": 50,
+              "rows": 1050,
+              "toplevel": true
+            }
+          ],
+          "transaction_control_statements": [],
+          "session_control_statements": [],
+          "nested_server_statements": []
+        },
+        {
+          "operation": "feed_cursor",
+          "requests": 50,
+          "application_calls": 50,
+          "queries_per_request": 1.0,
+          "application_statements": [
+            {
+              "query": "SELECT c.id, c.body, c.created_at, a.id AS author_id, a.name AS author_name, a.handle AS author_handle\nFROM chirps c\nJOIN authors a ON a.id = c.author_id\nWHERE c.id < $1\nORDER BY c.id DESC\nLIMIT $2",
+              "calls": 50,
+              "rows": 1050,
+              "toplevel": true
+            }
+          ],
+          "transaction_control_statements": [],
+          "session_control_statements": [],
+          "nested_server_statements": []
+        },
+        {
+          "operation": "detail",
+          "requests": 100,
+          "application_calls": 100,
+          "queries_per_request": 1.0,
+          "application_statements": [
+            {
+              "query": "SELECT c.id, c.body, c.created_at, a.id AS author_id, a.name AS author_name, a.handle AS author_handle\nFROM chirps c\nJOIN authors a ON a.id = c.author_id\nWHERE c.id = $1",
+              "calls": 100,
+              "rows": 100,
+              "toplevel": true
+            }
+          ],
+          "transaction_control_statements": [],
+          "session_control_statements": [],
+          "nested_server_statements": []
+        },
+        {
+          "operation": "create",
+          "requests": 20,
+          "application_calls": 20,
+          "queries_per_request": 1.0,
+          "application_statements": [
+            {
+              "query": "WITH ins AS (\n    INSERT INTO chirps (author_id, body)\n    VALUES ($1, $2)\n    RETURNING id, author_id, body, created_at\n)\nSELECT ins.id, ins.body, ins.created_at, a.id AS author_id, a.name AS author_name, a.handle AS author_handle\nFROM ins\nJOIN authors a ON a.id = ins.author_id",
+              "calls": 20,
+              "rows": 20,
+              "toplevel": true
+            }
+          ],
+          "transaction_control_statements": [],
+          "session_control_statements": [],
+          "nested_server_statements": [
+            {
+              "query": "SELECT 1 FROM ONLY \"public\".\"authors\" x WHERE \"id\" OPERATOR(pg_catalog.=) $1 FOR KEY SHARE OF x",
+              "calls": 20,
+              "rows": 20,
+              "toplevel": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "target": "04-laravel-go-orm",
+      "track": "B",
+      "http_contract": "PASS",
+      "sql_audit": "PASS",
+      "queries_per_request": 2.0,
+      "batches": [
+        {
+          "operation": "health",
+          "requests": 20,
+          "application_calls": 0,
+          "queries_per_request": 0.0,
+          "application_statements": [],
+          "transaction_control_statements": [],
+          "session_control_statements": [],
+          "nested_server_statements": []
+        },
+        {
+          "operation": "feed",
+          "requests": 50,
+          "application_calls": 100,
+          "queries_per_request": 2.0,
+          "application_statements": [
+            {
+              "query": "select \"authors\".*, \"authors\".\"id\" as \"laravel_parent\" from \"authors\" where \"authors\".\"id\" in ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)",
+              "calls": 50,
+              "rows": 1050,
+              "toplevel": true
+            },
+            {
+              "query": "select \"chirps\".* from \"chirps\" order by \"chirps\".\"id\" desc limit 21",
+              "calls": 50,
+              "rows": 1050,
+              "toplevel": true
+            }
+          ],
+          "transaction_control_statements": [],
+          "session_control_statements": [],
+          "nested_server_statements": []
+        },
+        {
+          "operation": "feed_cursor",
+          "requests": 50,
+          "application_calls": 100,
+          "queries_per_request": 2.0,
+          "application_statements": [
+            {
+              "query": "select \"authors\".*, \"authors\".\"id\" as \"laravel_parent\" from \"authors\" where \"authors\".\"id\" in ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)",
+              "calls": 50,
+              "rows": 1050,
+              "toplevel": true
+            },
+            {
+              "query": "select \"chirps\".* from \"chirps\" where \"chirps\".\"id\" < $1 order by \"chirps\".\"id\" desc limit 21",
+              "calls": 50,
+              "rows": 1050,
+              "toplevel": true
+            }
+          ],
+          "transaction_control_statements": [],
+          "session_control_statements": [],
+          "nested_server_statements": []
+        },
+        {
+          "operation": "detail",
+          "requests": 100,
+          "application_calls": 200,
+          "queries_per_request": 2.0,
+          "application_statements": [
+            {
+              "query": "select \"authors\".*, \"authors\".\"id\" as \"laravel_parent\" from \"authors\" where \"authors\".\"id\" in ($1)",
+              "calls": 100,
+              "rows": 100,
+              "toplevel": true
+            },
+            {
+              "query": "select \"chirps\".* from \"chirps\" where \"chirps\".\"id\" = $1 limit 1",
+              "calls": 100,
+              "rows": 100,
+              "toplevel": true
+            }
+          ],
+          "transaction_control_statements": [],
+          "session_control_statements": [],
+          "nested_server_statements": []
+        },
+        {
+          "operation": "create",
+          "requests": 20,
+          "application_calls": 40,
+          "queries_per_request": 2.0,
+          "application_statements": [
+            {
+              "query": "insert into \"chirps\" (\"author_id\", \"body\", \"created_at\") values ($1, $2, $3) returning *",
+              "calls": 20,
+              "rows": 20,
+              "toplevel": true
+            },
+            {
+              "query": "select \"authors\".*, \"authors\".\"id\" as \"laravel_parent\" from \"authors\" where \"authors\".\"id\" in ($1)",
+              "calls": 20,
+              "rows": 20,
+              "toplevel": true
+            }
+          ],
+          "transaction_control_statements": [],
+          "session_control_statements": [],
+          "nested_server_statements": [
+            {
+              "query": "SELECT 1 FROM ONLY \"public\".\"authors\" x WHERE \"id\" OPERATOR(pg_catalog.=) $1 FOR KEY SHARE OF x",
+              "calls": 20,
+              "rows": 20,
+              "toplevel": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "target": "05-bare-go-pgx",
+      "track": "A",
+      "http_contract": "PASS",
+      "sql_audit": "PASS",
+      "queries_per_request": 1.0,
+      "batches": [
+        {
+          "operation": "health",
+          "requests": 20,
+          "application_calls": 0,
+          "queries_per_request": 0.0,
+          "application_statements": [],
+          "transaction_control_statements": [],
+          "session_control_statements": [],
+          "nested_server_statements": []
+        },
+        {
+          "operation": "feed",
+          "requests": 50,
+          "application_calls": 50,
+          "queries_per_request": 1.0,
+          "application_statements": [
+            {
+              "query": "SELECT c.id, c.body, c.created_at, a.id AS author_id, a.name AS author_name, a.handle AS author_handle\nFROM chirps c\nJOIN authors a ON a.id = c.author_id\nORDER BY c.id DESC\nLIMIT $1",
+              "calls": 50,
+              "rows": 1050,
+              "toplevel": true
+            }
+          ],
+          "transaction_control_statements": [],
+          "session_control_statements": [],
+          "nested_server_statements": []
+        },
+        {
+          "operation": "feed_cursor",
+          "requests": 50,
+          "application_calls": 50,
+          "queries_per_request": 1.0,
+          "application_statements": [
+            {
+              "query": "SELECT c.id, c.body, c.created_at, a.id AS author_id, a.name AS author_name, a.handle AS author_handle\nFROM chirps c\nJOIN authors a ON a.id = c.author_id\nWHERE c.id < $1\nORDER BY c.id DESC\nLIMIT $2",
+              "calls": 50,
+              "rows": 1050,
+              "toplevel": true
+            }
+          ],
+          "transaction_control_statements": [],
+          "session_control_statements": [],
+          "nested_server_statements": []
+        },
+        {
+          "operation": "detail",
+          "requests": 100,
+          "application_calls": 100,
+          "queries_per_request": 1.0,
+          "application_statements": [
+            {
+              "query": "SELECT c.id, c.body, c.created_at, a.id AS author_id, a.name AS author_name, a.handle AS author_handle\nFROM chirps c\nJOIN authors a ON a.id = c.author_id\nWHERE c.id = $1",
+              "calls": 100,
+              "rows": 100,
+              "toplevel": true
+            }
+          ],
+          "transaction_control_statements": [],
+          "session_control_statements": [],
+          "nested_server_statements": []
+        },
+        {
+          "operation": "create",
+          "requests": 20,
+          "application_calls": 20,
+          "queries_per_request": 1.0,
+          "application_statements": [
+            {
+              "query": "WITH ins AS (\n    INSERT INTO chirps (author_id, body)\n    VALUES ($1, $2)\n    RETURNING id, author_id, body, created_at\n)\nSELECT ins.id, ins.body, ins.created_at, a.id AS author_id, a.name AS author_name, a.handle AS author_handle\nFROM ins\nJOIN authors a ON a.id = ins.author_id",
+              "calls": 20,
+              "rows": 20,
+              "toplevel": true
+            }
+          ],
+          "transaction_control_statements": [],
+          "session_control_statements": [],
+          "nested_server_statements": [
+            {
+              "query": "SELECT 1 FROM ONLY \"public\".\"authors\" x WHERE \"id\" OPERATOR(pg_catalog.=) $1 FOR KEY SHARE OF x",
+              "calls": 20,
+              "rows": 20,
+              "toplevel": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "target": "06-laravel-rust-orm",
+      "track": "B",
+      "http_contract": "PASS",
+      "sql_audit": "PASS",
+      "queries_per_request": 2.0,
+      "batches": [
+        {
+          "operation": "health",
+          "requests": 20,
+          "application_calls": 0,
+          "queries_per_request": 0.0,
+          "application_statements": [],
+          "transaction_control_statements": [],
+          "session_control_statements": [],
+          "nested_server_statements": []
+        },
+        {
+          "operation": "feed",
+          "requests": 50,
+          "application_calls": 100,
+          "queries_per_request": 2.0,
+          "application_statements": [
+            {
+              "query": "select \"authors\".*, \"authors\".\"id\" as \"laravel_through_key\" from \"authors\" where \"authors\".\"id\" in ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)",
+              "calls": 50,
+              "rows": 1050,
+              "toplevel": true
+            },
+            {
+              "query": "select \"chirps\".* from \"chirps\" order by \"chirps\".\"id\" desc limit 21",
+              "calls": 50,
+              "rows": 1050,
+              "toplevel": true
+            }
+          ],
+          "transaction_control_statements": [],
+          "session_control_statements": [],
+          "nested_server_statements": []
+        },
+        {
+          "operation": "feed_cursor",
+          "requests": 50,
+          "application_calls": 100,
+          "queries_per_request": 2.0,
+          "application_statements": [
+            {
+              "query": "select \"authors\".*, \"authors\".\"id\" as \"laravel_through_key\" from \"authors\" where \"authors\".\"id\" in ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)",
+              "calls": 50,
+              "rows": 1050,
+              "toplevel": true
+            },
+            {
+              "query": "select \"chirps\".* from \"chirps\" where \"chirps\".\"id\" < $1 order by \"chirps\".\"id\" desc limit 21",
+              "calls": 50,
+              "rows": 1050,
+              "toplevel": true
+            }
+          ],
+          "transaction_control_statements": [],
+          "session_control_statements": [],
+          "nested_server_statements": []
+        },
+        {
+          "operation": "detail",
+          "requests": 100,
+          "application_calls": 200,
+          "queries_per_request": 2.0,
+          "application_statements": [
+            {
+              "query": "select \"authors\".*, \"authors\".\"id\" as \"laravel_through_key\" from \"authors\" where \"authors\".\"id\" in ($1)",
+              "calls": 100,
+              "rows": 100,
+              "toplevel": true
+            },
+            {
+              "query": "select \"chirps\".* from \"chirps\" where \"chirps\".\"id\" = $1 limit 1",
+              "calls": 100,
+              "rows": 100,
+              "toplevel": true
+            }
+          ],
+          "transaction_control_statements": [],
+          "session_control_statements": [],
+          "nested_server_statements": []
+        },
+        {
+          "operation": "create",
+          "requests": 20,
+          "application_calls": 40,
+          "queries_per_request": 2.0,
+          "application_statements": [
+            {
+              "query": "insert into \"chirps\" (\"author_id\", \"body\", \"created_at\") values ($1, $2, $3) returning *",
+              "calls": 20,
+              "rows": 20,
+              "toplevel": true
+            },
+            {
+              "query": "select \"authors\".*, \"authors\".\"id\" as \"laravel_through_key\" from \"authors\" where \"authors\".\"id\" in ($1)",
+              "calls": 20,
+              "rows": 20,
+              "toplevel": true
+            }
+          ],
+          "transaction_control_statements": [],
+          "session_control_statements": [],
+          "nested_server_statements": [
+            {
+              "query": "SELECT 1 FROM ONLY \"public\".\"authors\" x WHERE \"id\" OPERATOR(pg_catalog.=) $1 FOR KEY SHARE OF x",
+              "calls": 20,
+              "rows": 20,
+              "toplevel": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "target": "07-bare-rust-axum-sqlx",
+      "track": "A",
+      "http_contract": "PASS",
+      "sql_audit": "PASS",
+      "queries_per_request": 1.0,
+      "batches": [
+        {
+          "operation": "health",
+          "requests": 20,
+          "application_calls": 0,
+          "queries_per_request": 0.0,
+          "application_statements": [],
+          "transaction_control_statements": [],
+          "session_control_statements": [],
+          "nested_server_statements": []
+        },
+        {
+          "operation": "feed",
+          "requests": 50,
+          "application_calls": 50,
+          "queries_per_request": 1.0,
+          "application_statements": [
+            {
+              "query": "SELECT c.id, c.body, c.created_at, a.id AS author_id, a.name AS author_name, a.handle AS author_handle\nFROM chirps c\nJOIN authors a ON a.id = c.author_id\nORDER BY c.id DESC\nLIMIT $1",
+              "calls": 50,
+              "rows": 1050,
+              "toplevel": true
+            }
+          ],
+          "transaction_control_statements": [],
+          "session_control_statements": [],
+          "nested_server_statements": []
+        },
+        {
+          "operation": "feed_cursor",
+          "requests": 50,
+          "application_calls": 50,
+          "queries_per_request": 1.0,
+          "application_statements": [
+            {
+              "query": "SELECT c.id, c.body, c.created_at, a.id AS author_id, a.name AS author_name, a.handle AS author_handle\nFROM chirps c\nJOIN authors a ON a.id = c.author_id\nWHERE c.id < $1\nORDER BY c.id DESC\nLIMIT $2",
+              "calls": 50,
+              "rows": 1050,
+              "toplevel": true
+            }
+          ],
+          "transaction_control_statements": [],
+          "session_control_statements": [],
+          "nested_server_statements": []
+        },
+        {
+          "operation": "detail",
+          "requests": 100,
+          "application_calls": 100,
+          "queries_per_request": 1.0,
+          "application_statements": [
+            {
+              "query": "SELECT c.id, c.body, c.created_at, a.id AS author_id, a.name AS author_name, a.handle AS author_handle\nFROM chirps c\nJOIN authors a ON a.id = c.author_id\nWHERE c.id = $1",
+              "calls": 100,
+              "rows": 100,
+              "toplevel": true
+            }
+          ],
+          "transaction_control_statements": [],
+          "session_control_statements": [],
+          "nested_server_statements": []
+        },
+        {
+          "operation": "create",
+          "requests": 20,
+          "application_calls": 20,
+          "queries_per_request": 1.0,
+          "application_statements": [
+            {
+              "query": "WITH ins AS (\n    INSERT INTO chirps (author_id, body)\n    VALUES ($1, $2)\n    RETURNING id, author_id, body, created_at\n)\nSELECT ins.id, ins.body, ins.created_at, a.id AS author_id, a.name AS author_name, a.handle AS author_handle\nFROM ins\nJOIN authors a ON a.id = ins.author_id",
+              "calls": 20,
+              "rows": 20,
+              "toplevel": true
+            }
+          ],
+          "transaction_control_statements": [],
+          "session_control_statements": [],
+          "nested_server_statements": [
+            {
+              "query": "SELECT 1 FROM ONLY \"public\".\"authors\" x WHERE \"id\" OPERATOR(pg_catalog.=) $1 FOR KEY SHARE OF x",
+              "calls": 20,
+              "rows": 20,
+              "toplevel": false
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

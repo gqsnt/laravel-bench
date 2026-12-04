@@ -1,0 +1,15 @@
+{
+  "offered_rps": 125,
+  "duration_seconds": 15,
+  "elapsed_seconds": 15.002485113,
+  "requests": 1876,
+  "iterations": 1876,
+  "achieved_rps": 125.04594977897379,
+  "error_rate": 0,
+  "dropped_iterations": 0,
+  "p50_ms": 0.8929745,
+  "p95_ms": 2.21644525,
+  "p99_ms": 5.6802375,
+  "p99_9_ms": 22.36133237500297,
+  "slo_pass": true
+}

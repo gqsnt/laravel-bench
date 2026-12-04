@@ -1,0 +1,184 @@
+{
+  "timestamp_utc": "2026-12-04T02:14:16.406132+00:00",
+  "run_id": "cloud-fast",
+  "profile": "cloud",
+  "mode": "fast",
+  "durations": {
+    "WARMUP_SECS": 15,
+    "HEALTH_SECS": 10,
+    "PROBE_SECS": 15,
+    "PLATEAU_SECS": 30
+  },
+  "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+  "available_cpus": 5,
+  "cpu_quota": "400000 100000",
+  "cgroup_memory_limit": "17179869184",
+  "virtualization": "KVM",
+  "kernel": "6.18.64",
+  "os": "Debian GNU/Linux 13 (trixie)",
+  "load_average_1m": 0.26513671875,
+  "fd_limit": [
+    16384,
+    16384
+  ],
+  "app_cpus": "0",
+  "db_expected_cpus": "1-2",
+  "db_affinity": {
+    "3444": "1,2",
+    "3449": "1,2",
+    "3450": "1,2",
+    "3451": "1,2",
+    "3452": "1,2",
+    "3453": "1,2",
+    "3455": "1,2",
+    "3456": "1,2",
+    "3457": "1,2"
+  },
+  "db_postmaster_pid": 3444,
+  "load_cpus": "3",
+  "telemetry_cpus": "3",
+  "versions": {
+    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+    "cargo": "cargo 1.100.1 (3acc79c0c 2026-11-05)",
+    "go": "go version go1.27.4 linux/amd64",
+    "php": "PHP 8.5.13 (cli) (built: Nov 20 2026 15:00:54) (NTS)",
+    "php_extensions": "swoole 6.3.0\npdo_pgsql 8.5.13\nintl 8.5.13\nJIT tracing {\"enabled\":true,\"on\":true,\"kind\":5,\"opt_level\":4,\"opt_flags\":6,\"buffer_size\":67108848,\"buffer_free\":67106475}",
+    "composer": "Composer version 2.11.3 2026-11-24 10:14:18",
+    "node": "v24.22.3",
+    "laravel_cli": "Laravel CLI 0.4.2",
+    "psql": "psql (PostgreSQL) 18.7 (Debian 18.7-1.pgdg13+5)",
+    "k6": "k6 v2.4.0 (commit/dd9395906d, go1.26.11, linux/amd64)",
+    "oha": "oha 1.17.0",
+    "pidstat": "sysstat version 12.7.5",
+    "taskset": "taskset from util-linux 2.41.5",
+    "jq": "jq-1.7"
+  },
+  "dependencies": {
+    "laravel/framework": "v13.45.0",
+    "laravel/octane": "v2.26.0",
+    "github.com/jackc/pgx/v5": "v5.12.0",
+    "go.laravel.com": "v0.2.0",
+    "axum": "0.8.9",
+    "laravel-rust": "0.2.0",
+    "sqlx": "0.9.1"
+  },
+  "postgres": {
+    "server_version": "PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+    "shared_buffers": "2GB",
+    "effective_cache_size": "6GB",
+    "work_mem": "16MB",
+    "synchronous_commit": "on",
+    "track": "all",
+    "max_connections": "200",
+    "fsync": "on",
+    "timezone": "Europe/Paris"
+  },
+  "perf": "skipped (EPERM in cloud sandbox)",
+  "perf_probe": "perf_event_open(..., PERF_FLAG_FD_CLOEXEC) failed with unexpected error 1 (Operation not permitted)\nperf_event_open(..., 0) failed unexpectedly with error 1 (Operation not permitted)\nError:\nNo permission to enable cpu-clock event.",
+  "environment_note": "The baked startup script and system installation were absent. The tools and PostgreSQL 18 cluster were recovered in user-owned workspace paths. PostgreSQL passed the non-root cold restart and affinity check.",
+  "scheduler_observation": {
+    "start": "2026-12-04T03:20:49+01:00",
+    "end": "2026-12-04T03:44:37+01:00",
+    "cpu_fields": [
+      "user",
+      "nice",
+      "system",
+      "idle",
+      "iowait",
+      "irq",
+      "softirq",
+      "steal"
+    ],
+    "cpu_initial_jiffies": {
+      "cpu0": [
+        45300,
+        0,
+        6995,
+        107672,
+        55,
+        0,
+        806,
+        15806
+      ],
+      "cpu1": [
+        39381,
+        0,
+        5999,
+        116939,
+        285,
+        0,
+        374,
+        13622
+      ],
+      "cpu2": [
+        35713,
+        0,
+        5972,
+        119866,
+        178,
+        0,
+        213,
+        14978
+      ],
+      "cpu3": [
+        37553,
+        0,
+        6105,
+        116625,
+        19,
+        0,
+        227,
+        16003
+      ]
+    },
+    "cpu_final_jiffies": {
+      "cpu0": [
+        52937,
+        0,
+        9109,
+        234794,
+        60,
+        0,
+        3099,
+        20957
+      ],
+      "cpu1": [
+        44110,
+        0,
+        6975,
+        251691,
+        995,
+        0,
+        1246,
+        16180
+      ],
+      "cpu2": [
+        39812,
+        0,
+        6918,
+        254953,
+        927,
+        0,
+        909,
+        18077
+      ],
+      "cpu3": [
+        45733,
+        0,
+        9540,
+        240386,
+        20,
+        0,
+        1516,
+        23639
+      ]
+    },
+    "steal_pct": {
+      "cpu0": 3.57,
+      "cpu1": 1.77,
+      "cpu2": 2.14,
+      "cpu3": 5.29
+    },
+    "cgroup_throttle_count": 0
+  }
+}

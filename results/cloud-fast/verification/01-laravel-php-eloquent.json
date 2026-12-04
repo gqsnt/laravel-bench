@@ -1,0 +1,118 @@
+{
+  "target": "01-laravel-php-eloquent",
+  "track": "B",
+  "http_contract": "PASS",
+  "sql_audit": "PASS",
+  "queries_per_request": 2.0,
+  "batches": [
+    {
+      "operation": "health",
+      "requests": 20,
+      "application_calls": 0,
+      "queries_per_request": 0.0,
+      "application_statements": [],
+      "transaction_control_statements": [],
+      "session_control_statements": [],
+      "nested_server_statements": []
+    },
+    {
+      "operation": "feed",
+      "requests": 50,
+      "application_calls": 100,
+      "queries_per_request": 2.0,
+      "application_statements": [
+        {
+          "query": "select * from \"authors\" where \"authors\".\"id\" in ($1 /*, ... */)",
+          "calls": 50,
+          "rows": 1050,
+          "toplevel": true
+        },
+        {
+          "query": "select * from \"chirps\" order by \"id\" desc limit $1",
+          "calls": 50,
+          "rows": 1050,
+          "toplevel": true
+        }
+      ],
+      "transaction_control_statements": [],
+      "session_control_statements": [],
+      "nested_server_statements": []
+    },
+    {
+      "operation": "feed_cursor",
+      "requests": 50,
+      "application_calls": 100,
+      "queries_per_request": 2.0,
+      "application_statements": [
+        {
+          "query": "select * from \"authors\" where \"authors\".\"id\" in ($1 /*, ... */)",
+          "calls": 50,
+          "rows": 1050,
+          "toplevel": true
+        },
+        {
+          "query": "select * from \"chirps\" where \"id\" < $1 order by \"id\" desc limit $2",
+          "calls": 50,
+          "rows": 1050,
+          "toplevel": true
+        }
+      ],
+      "transaction_control_statements": [],
+      "session_control_statements": [],
+      "nested_server_statements": []
+    },
+    {
+      "operation": "detail",
+      "requests": 100,
+      "application_calls": 200,
+      "queries_per_request": 2.0,
+      "application_statements": [
+        {
+          "query": "select * from \"authors\" where \"authors\".\"id\" in ($1)",
+          "calls": 100,
+          "rows": 100,
+          "toplevel": true
+        },
+        {
+          "query": "select * from \"chirps\" where \"chirps\".\"id\" = $1 limit $2",
+          "calls": 100,
+          "rows": 100,
+          "toplevel": true
+        }
+      ],
+      "transaction_control_statements": [],
+      "session_control_statements": [],
+      "nested_server_statements": []
+    },
+    {
+      "operation": "create",
+      "requests": 20,
+      "application_calls": 40,
+      "queries_per_request": 2.0,
+      "application_statements": [
+        {
+          "query": "insert into \"chirps\" (\"author_id\", \"body\", \"created_at\") values ($1, $2, $3) returning \"id\"",
+          "calls": 20,
+          "rows": 20,
+          "toplevel": true
+        },
+        {
+          "query": "select * from \"authors\" where \"authors\".\"id\" in ($1)",
+          "calls": 20,
+          "rows": 20,
+          "toplevel": true
+        }
+      ],
+      "transaction_control_statements": [],
+      "session_control_statements": [],
+      "nested_server_statements": [
+        {
+          "query": "SELECT 1 FROM ONLY \"public\".\"authors\" x WHERE \"id\" OPERATOR(pg_catalog.=) $1 FOR KEY SHARE OF x",
+          "calls": 20,
+          "rows": 20,
+          "toplevel": false
+        }
+      ]
+    }
+  ]
+}
